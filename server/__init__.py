@@ -1,1 +1,1 @@
-"""CSEN 503 real-time chat server (aiohttp + asyncio)."""
+"""Zajel: CSEN 503 real-time chat server (aiohttp + asyncio)."""

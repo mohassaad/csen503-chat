@@ -1,6 +1,8 @@
-# CSEN 503 Real-Time Chat
+<img src="client/public/zajel-icon.png" alt="Zajel logo" width="64" align="left" />
 
-A real-time messaging app for phones on the same Wi-Fi. A laptop runs the server; each phone opens
+# Zajel
+
+**Zajel** is our CSEN 503 project: a real-time messaging app for phones on the same Wi-Fi. A laptop runs the server; each phone opens
 the chat in its browser. Messages travel over **two application-layer protocols that you pick per
 phone**: a WebSocket protocol, and a plain-HTTP request/response protocol with long-polling. Both
 can be used at the same time, so a WebSocket phone can chat with an HTTP phone.
@@ -30,8 +32,8 @@ python -m server
 The server prints two addresses, for example:
 
 ```
-  Chat:     http://192.168.1.43:8080/
-  Metrics:  http://192.168.1.43:8080/metrics
+  Zajel chat: http://192.168.1.43:8080/
+  Metrics:    http://192.168.1.43:8080/metrics
 ```
 
 - **Phones:** join the same Wi-Fi or hotspot and open the Chat address. Register, pick

@@ -29,7 +29,11 @@ export default function Login({ onLogin }) {
   return (
     <main className="login">
       <form onSubmit={submit} className="card">
-        <h1>CSEN 503 Chat</h1>
+        <h1 className="logo">
+          <img src="/zajel-icon.png" alt="" />
+          <span>Zajel</span>
+        </h1>
+        <p className="tagline">Real-time chat on your local network</p>
         <div className="tabs" role="tablist">
           {['login', 'register'].map((m) => (
             <button key={m} type="button" role="tab" aria-selected={mode === m} className={mode === m ? 'tab active' : 'tab'} onClick={() => setMode(m)}>

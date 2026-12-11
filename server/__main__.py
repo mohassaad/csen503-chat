@@ -26,7 +26,7 @@ def lan_ip() -> str | None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="CSEN 503 real-time chat server")
+    parser = argparse.ArgumentParser(description="Zajel real-time chat server (CSEN 503)")
     parser.add_argument("--host", default="0.0.0.0", help="interface to listen on (default: all)")
     parser.add_argument("--port", type=int, default=8080)
     parser.add_argument("--db", default=str(ROOT / "data" / "chat.db"), help="SQLite file (':memory:' for none)")
@@ -38,9 +38,9 @@ def main() -> None:
     logging.getLogger("aiohttp.access").setLevel(logging.WARNING)
 
     ip = lan_ip()
-    print(f"\n  Chat:     http://{ip or 'localhost'}:{args.port}/")
-    print(f"  Metrics:  http://{ip or 'localhost'}:{args.port}/metrics")
-    print(f"  Database: {args.db}\n")
+    print(f"\n  Zajel chat: http://{ip or 'localhost'}:{args.port}/")
+    print(f"  Metrics:    http://{ip or 'localhost'}:{args.port}/metrics")
+    print(f"  Database:   {args.db}\n")
     web.run_app(create_app(args.db, args.client), host=args.host, port=args.port, print=None)
 
 

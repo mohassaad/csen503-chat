@@ -31,6 +31,10 @@ export default function ChatScreen({ session, onLogout, onSwitchProtocol }) {
   return (
     <div className={`app${store.activeId ? ' show-chat' : ''}`}>
       <aside className="sidebar">
+        <div className="brand">
+          <img src="/zajel-icon.png" alt="" />
+          Zajel
+        </div>
         <StatusBar store={store} onLogout={onLogout} onSwitchProtocol={onSwitchProtocol} />
         <div className="actions">
           <button className="btn" onClick={() => setDialog('chat')}>New chat</button>
@@ -39,7 +43,15 @@ export default function ChatScreen({ session, onLogout, onSwitchProtocol }) {
         <ChatList store={store} />
       </aside>
 
-      {store.activeId ? <ChatView key={store.activeId} store={store} conv={store.convs.get(store.activeId)} /> : <div className="placeholder">Pick a chat or start a new one.</div>}
+      {store.activeId ? <ChatView key={store.activeId} store={store} conv={store.convs.get(store.activeId)} /> : (
+        <div className="placeholder">
+          <div className="logo">
+            <img src="/zajel-icon.png" alt="" />
+            <span>Zajel</span>
+          </div>
+          Pick a chat or start a new one.
+        </div>
+      )}
 
       {store.notice && (
         <div className="toast" role="alert" onClick={() => store.dismissNotice()}>
