@@ -93,7 +93,13 @@ class ChatHub:
         return handler(sink, frame)
 
     def _hello(self, sink: Sink, f: dict) -> list[dict]:
-        welcome = {"t": "welcome", "me": sink.user, "users": self.users(), "groups": self.db.groups_of(sink.user)}
+        welcome = {
+            "t": "welcome",
+            "me": sink.user,
+            "latestSeq": self.db.max_seq(),  # lets the client tell old history from new messages
+            "users": self.users(),
+            "groups": self.db.groups_of(sink.user),
+        }
         missed = [message_frame(r) for r in self.db.messages_for(sink.user, f["lastSeq"])]
         if missed:
             log.info("replay     %-12s %d message(s) after seq %d", sink.user, len(missed), f["lastSeq"])

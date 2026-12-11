@@ -34,7 +34,7 @@ backslashes inside a message travel as normal JSON string escapes, so a body arr
 
 | `t` | Fields | Meaning |
 |---|---|---|
-| `welcome` | `me`, `users` [{name, online}], `groups` [group] | Reply to `hello`; followed by the replayed `msg` frames. |
+| `welcome` | `me`, `latestSeq`, `users` [{name, online}], `groups` [group] | Reply to `hello`; followed by the replayed `msg` frames. |
 | `msg` | `id`, `seq`, `from`, `to`, `body`, `enc`, `ts` | A stored message. `seq` is the server's global number. |
 | `ack` | `id`, `seq` (for `msg`) | "I stored your frame `id`." Sent again if the same `id` arrives twice. |
 | `group` | `id`, `name`, `creator`, `members` | A group you are in was created or changed. |
