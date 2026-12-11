@@ -21,11 +21,11 @@ class FakeSink:
 
 
 @pytest.fixture
-def hub():
+async def hub():
     db = Database(":memory:")
     auth = Auth(db)
     for name in ("alice", "bob", "carol", "dave"):
-        auth.register(name, "pass1234")
+        await auth.register(name, "pass1234")
     return ChatHub(db)
 
 
@@ -149,17 +149,17 @@ def test_second_device_of_same_user_gets_copies(hub):
     assert [m["body"] for m in a2.msgs()] == ["from phone"]
 
 
-def test_passwords_are_hashed_and_checked():
+async def test_passwords_are_hashed_and_checked():
     db = Database(":memory:")
     auth = Auth(db)
-    token = auth.register("alice", "secret1")
+    token = await auth.register("alice", "secret1")
     assert auth.user_for(token) == "alice"
     row = db.get_user("alice")
     assert b"secret1" not in row["pw_hash"] and len(row["salt"]) == 16
-    assert auth.user_for(auth.login("alice", "secret1")) == "alice"
+    assert auth.user_for(await auth.login("alice", "secret1")) == "alice"
     with pytest.raises(AuthError) as wrong:
-        auth.login("alice", "nope")
+        await auth.login("alice", "nope")
     assert wrong.value.status == 401
     with pytest.raises(AuthError) as taken:
-        auth.register("alice", "other1")
+        await auth.register("alice", "other1")
     assert taken.value.status == 409

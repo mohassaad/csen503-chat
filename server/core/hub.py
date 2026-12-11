@@ -53,6 +53,8 @@ class ChatHub:
         first = not devices
         devices.add(sink)
         log.info("connect    %-12s via %-4s (%d device(s))", sink.user, sink.protocol, len(devices))
+        if self.metrics:
+            self.metrics.connection_opened(sink.protocol)
         if first:
             self._broadcast({"t": "presence", "user": sink.user, "online": True}, skip=sink)
 

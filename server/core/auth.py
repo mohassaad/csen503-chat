@@ -3,12 +3,15 @@
 - Passwords are hashed with scrypt (Python's hashlib, a memory-hard password KDF) and a random
   16-byte salt per user. Only the hash and salt are stored.
 - Comparing hashes uses hmac.compare_digest so the time taken does not leak how many bytes matched.
+- Hashing takes about 50 ms on purpose, so it runs in a worker thread (asyncio.to_thread); the
+  event loop keeps delivering messages meanwhile.
 - A successful register/login returns a random token. Clients send it instead of the password:
   in the WebSocket `hello` frame, or in the `Authorization: Bearer` header over HTTP.
 """
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import hmac
 import re
@@ -38,21 +41,23 @@ class Auth:
     def __init__(self, db: Database):
         self.db = db
 
-    def register(self, name: str, password: str) -> str:
+    async def register(self, name: str, password: str) -> str:
         if not isinstance(name, str) or not NAME_RE.fullmatch(name):
             raise AuthError(400, "Username must be 2-24 letters, digits, '_', '.' or '-'.")
         if not isinstance(password, str) or len(password) < MIN_PASSWORD:
             raise AuthError(400, f"Password must be at least {MIN_PASSWORD} characters.")
         salt = secrets.token_bytes(16)
-        if not self.db.add_user(name, hash_password(password, salt), salt):
+        pw_hash = await asyncio.to_thread(hash_password, password, salt)
+        if not self.db.add_user(name, pw_hash, salt):
             raise AuthError(409, "That username is taken.")
         return self._new_token(name)
 
-    def login(self, name: str, password: str) -> str:
+    async def login(self, name: str, password: str) -> str:
         user = self.db.get_user(name) if isinstance(name, str) else None
         if user is None or not isinstance(password, str):
             raise AuthError(401, "Wrong username or password.")
-        if not hmac.compare_digest(hash_password(password, user["salt"]), user["pw_hash"]):
+        pw_hash = await asyncio.to_thread(hash_password, password, user["salt"])
+        if not hmac.compare_digest(pw_hash, user["pw_hash"]):
             raise AuthError(401, "Wrong username or password.")
         return self._new_token(name)
 

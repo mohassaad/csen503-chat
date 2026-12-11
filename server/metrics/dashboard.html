@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chat server metrics</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1b1f24; --muted:#667085; --line:#e4e7ec; --ws:#2563eb; --http:#d97706; --ok:#16a34a; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0f1115; --card:#171a21; --ink:#e7e9ee; --muted:#98a2b3; --line:#262b36; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.4 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--ink); }
+  header { display:flex; align-items:baseline; gap:12px; padding:16px 20px 4px; flex-wrap:wrap; }
+  h1 { font-size:18px; margin:0; }
+  .live { color:var(--muted); font-size:12px; }
+  .live b { color:var(--ok); }
+  main { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px; padding:12px 20px 24px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
+  .label { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  .big { font-size:30px; font-weight:650; font-variant-numeric:tabular-nums; }
+  .split { display:flex; gap:14px; font-variant-numeric:tabular-nums; margin-top:4px; }
+  .ws { color:var(--ws); } .http { color:var(--http); }
+  .wide { grid-column:1 / -1; }
+  svg { width:100%; height:70px; display:block; margin-top:6px; }
+  ul { margin:6px 0 0; padding:0; list-style:none; display:flex; flex-wrap:wrap; gap:6px; }
+  li { border:1px solid var(--line); border-radius:999px; padding:2px 10px; }
+  table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; margin-top:6px; }
+  td, th { text-align:right; padding:3px 6px; border-bottom:1px solid var(--line); }
+  td:first-child, th:first-child { text-align:left; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Chat server metrics</h1>
+  <span class="live" id="live">connecting…</span>
+</header>
+<main>
+  <section class="card">
+    <div class="label">Active connections</div>
+    <div class="big" id="conn">–</div>
+    <div class="split"><span class="ws">WebSocket <b id="conn-ws">–</b></span><span class="http">HTTP <b id="conn-http">–</b></span></div>
+    <svg id="spark-conn" viewBox="0 0 120 40" preserveAspectRatio="none"></svg>
+  </section>
+  <section class="card">
+    <div class="label">Messages per second</div>
+    <div class="big" id="mps">–</div>
+    <div class="split"><span>total stored <b id="mtotal">–</b></span></div>
+    <svg id="spark-mps" viewBox="0 0 120 40" preserveAspectRatio="none"></svg>
+  </section>
+  <section class="card">
+    <div class="label">Throughput (bytes/s, last 5 s)</div>
+    <table>
+      <tr><th></th><th>in</th><th>out</th></tr>
+      <tr><td class="ws">WebSocket</td><td id="bin-ws">–</td><td id="bout-ws">–</td></tr>
+      <tr><td class="http">HTTP</td><td id="bin-http">–</td><td id="bout-http">–</td></tr>
+    </table>
+  </section>
+  <section class="card">
+    <div class="label">Server handling time</div>
+    <div class="big" id="handle">–</div>
+    <div class="split"><span>avg ms to store + route a message</span></div>
+  </section>
+  <section class="card">
+    <div class="label">Connections opened / closed</div>
+    <table>
+      <tr><th></th><th>opened</th><th>closed</th></tr>
+      <tr><td class="ws">WebSocket</td><td id="open-ws">–</td><td id="closed-ws">–</td></tr>
+      <tr><td class="http">HTTP</td><td id="open-http">–</td><td id="closed-http">–</td></tr>
+    </table>
+  </section>
+  <section class="card">
+    <div class="label">Server</div>
+    <div class="split"><span>uptime <b id="uptime">–</b></span><span>registered users <b id="users">–</b></span></div>
+  </section>
+  <section class="card wide">
+    <div class="label">Online users</div>
+    <ul id="online"></ul>
+  </section>
+</main>
+<script>
+  // Polls /api/metrics every second and redraws. No libraries.
+  const HISTORY = 60;
+  const history = { conn: [], mps: [] };
+  const $ = (id) => document.getElementById(id);
+  const fmt = (n) => Number(n).toLocaleString(undefined, { maximumFractionDigits: 2 });
+  const dur = (s) => `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m ${s % 60}s`;
+
+  function spark(svg, values, color) {
+    const max = Math.max(1, ...values);
+    const step = 120 / (HISTORY - 1);
+    const pts = values.map((v, i) => `${(i + HISTORY - values.length) * step},${40 - (v / max) * 36 - 2}`).join(' ');
+    svg.innerHTML = `<polyline fill="none" stroke="${color}" stroke-width="1.5" vector-effect="non-scaling-stroke" points="${pts}"/>`;
+  }
+
+  async function tick() {
+    try {
+      const m = await (await fetch('/api/metrics', { cache: 'no-store' })).json();
+      $('live').innerHTML = `<b>●</b> live · updated ${new Date().toLocaleTimeString()}`;
+      $('conn').textContent = m.connections.total;
+      $('conn-ws').textContent = m.connections.ws;
+      $('conn-http').textContent = m.connections.http;
+      $('mps').textContent = fmt(m.messages_per_s);
+      $('mtotal').textContent = fmt(m.messages_total);
+      for (const p of ['ws', 'http']) {
+        $(`bin-${p}`).textContent = fmt(m.bytes_in_per_s[p]);
+        $(`bout-${p}`).textContent = fmt(m.bytes_out_per_s[p]);
+        $(`open-${p}`).textContent = m.connections_opened[p];
+        $(`closed-${p}`).textContent = m.connections_closed[p];
+      }
+      $('handle').textContent = `${fmt(m.avg_handle_ms)} ms`;
+      $('uptime').textContent = dur(m.uptime_s);
+      $('users').textContent = m.registered_users;
+      $('online').replaceChildren(...(m.online_users.length ? m.online_users : ['nobody']).map((u) => Object.assign(document.createElement('li'), { textContent: u })));
+      for (const [k, v] of [['conn', m.connections.total], ['mps', m.messages_per_s]]) {
+        history[k].push(v);
+        if (history[k].length > HISTORY) history[k].shift();
+      }
+      spark($('spark-conn'), history.conn, 'var(--ws)');
+      spark($('spark-mps'), history.mps, 'var(--ok)');
+    } catch {
+      $('live').textContent = 'server unreachable, retrying…';
+    }
+  }
+  tick();
+  setInterval(tick, 1000);
+</script>
+</body>
+</html>

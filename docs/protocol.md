@@ -76,7 +76,7 @@ All requests carry `Authorization: Bearer <token>`.
 |---|---|---|
 | `POST /api/session` | none | `{"sid"}`: opens a delivery queue for this device |
 | `POST /api/send?sid=S` | one client frame | `{"frames":[...]}`: the direct replies (`ack`, `welcome` + replay, `error`) |
-| `GET /api/poll?sid=S&ack=N` | none | `{"frames":[...], "last":M}`: waits up to 8 s for new frames |
+| `GET /api/poll?sid=S&ack=N` | none | `{"frames":[...], "last":M}`: waits up to 6 s for new frames |
 
 - One HTTP request = one frame (`Content-Length` marks where it ends).
 - Frames for a device wait in its queue, each with a number. A poll returns the frames numbered
