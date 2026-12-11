@@ -1,0 +1,22 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Runtime data (SQLite database lives here)
+data/
+
+# Client build
+client/node_modules/
+client/dist/
+
+# LaTeX build files (the final PDF is committed)
+docs/report/*.aux
+docs/report/*.log
+docs/report/*.out
+docs/report/*.fls
+docs/report/*.fdb_latexmk
+docs/report/*.synctex.gz
+
+.DS_Store
