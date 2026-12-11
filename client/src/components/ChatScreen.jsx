@@ -32,7 +32,7 @@ export default function ChatScreen({ session, onLogout, onSwitchProtocol }) {
     <div className={`app${store.activeId ? ' show-chat' : ''}`}>
       <aside className="sidebar">
         <div className="brand">
-          <img src="/zajel-icon.png" alt="" />
+          <img src="/zajel-icon.svg" alt="" />
           Zajel
         </div>
         <StatusBar store={store} onLogout={onLogout} onSwitchProtocol={onSwitchProtocol} />
@@ -46,7 +46,7 @@ export default function ChatScreen({ session, onLogout, onSwitchProtocol }) {
       {store.activeId ? <ChatView key={store.activeId} store={store} conv={store.convs.get(store.activeId)} /> : (
         <div className="placeholder">
           <div className="logo">
-            <img src="/zajel-icon.png" alt="" />
+            <img src="/zajel-icon.svg" alt="" />
             <span>Zajel</span>
           </div>
           Pick a chat or start a new one.

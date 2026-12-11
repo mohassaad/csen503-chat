@@ -30,7 +30,7 @@ export default function Login({ onLogin }) {
     <main className="login">
       <form onSubmit={submit} className="card">
         <h1 className="logo">
-          <img src="/zajel-icon.png" alt="" />
+          <img src="/zajel-icon.svg" alt="" />
           <span>Zajel</span>
         </h1>
         <p className="tagline">Real-time chat on your local network</p>

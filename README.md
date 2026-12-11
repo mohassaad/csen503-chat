@@ -1,4 +1,4 @@
-<img src="client/public/zajel-icon.png" alt="Zajel logo" width="64" align="left" />
+<img src="client/public/zajel-icon.svg" alt="Zajel logo" width="64" align="left" />
 
 # Zajel
 
