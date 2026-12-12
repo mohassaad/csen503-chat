@@ -249,3 +249,27 @@ def test_chat_id_helpers():
     assert chats.parse_dm("dm:ahmed|sara") == ("ahmed", "sara")
     assert chats.parse_dm("dm:sara|ahmed") == ("ahmed", "sara")  # accepted in any order, normalised by the service
     assert chats.parse_dm("dm:a|a") is None and chats.parse_dm("dm:a|b|c") is None and chats.parse_dm("g:1") is None
+
+
+def test_message_log_shows_only_what_the_server_stores(tmp_path, monkeypatch, capsys):
+    """LOG_MESSAGES: the server log of an encrypted chat holds ciphertext only (the encryption demo check)."""
+    from server.app import chat_service
+
+    async def scenario(service):
+        await signup(service, "sara", "ali")
+        sara = await connect(service, "sara")
+        await connect(service, "ali")
+        await send(service, sara, "dm:ali|sara", "hello plain", "c1", enc=False, ts=1)
+        await send(service, sara, "dm:ali|sara", "Q2lwaGVydGV4dA==", "c2", enc=True, ts=2)
+        await send(service, sara, "dm:ali|sara", "Q2lwaGVydGV4dA==", "c2", enc=True, ts=2)  # duplicate
+
+    monkeypatch.setattr(chat_service, "LOG_MESSAGES", False)
+    run_with_service(tmp_path, scenario, db_name="off.db")
+    assert "[server log]" not in capsys.readouterr().out
+
+    monkeypatch.setattr(chat_service, "LOG_MESSAGES", True)
+    run_with_service(tmp_path, scenario, db_name="on.db")
+    lines = [l for l in capsys.readouterr().out.splitlines() if l.startswith("[server log]")]
+    assert len(lines) == 2  # the duplicate is not logged again
+    assert "enc=False body=hello plain" in lines[0]
+    assert "enc=True body=Q2lwaGVydGV4dA==" in lines[1]
