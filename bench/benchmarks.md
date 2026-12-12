@@ -275,3 +275,38 @@ Scripts `a2/bench.py`, `a2/lib_server.py`; results `a2_hand.json`, `a2_lib.json`
 | Idle CPU, 100 conns | 0.02% | 0.04% |
 | Lost | 0 | 0 |
 Caveat: single run, CPU timer in 10 ms ticks. The hand-written parser only handles frames up to 65,535 bytes, does not reassemble fragments, and does not validate; the library does.
+
+---
+
+# End-to-end results on the real server (merged build)
+
+Scripts: `bench/latency.py`, `bench/protocol_compare.py`, `bench/scalability.py` (shared code in `bench/clients.py`). CSVs in `bench/results/`.
+All numbers: loopback on one cloud machine, server and simulated phones on the same box, 100-byte messages, SQLite with batched commits, no real phones or Wi-Fi yet. Latency = sender's stamp to the receiver, after the database commit.
+
+## Latency (one sender, one receiver, WebSocket, 50 msgs/s, 289 messages)
+average 1.05 ms, p50 1.01, p95 1.36, p99 2.57, max 3.69; ack round trip p50 0.98 ms. 289 of 289 delivered.
+
+## Protocol comparison (20 pairs, 5 msgs/s each, 10 s, median of 3 runs, 1,000 messages per run)
+| | WebSocket | SSE + POST |
+|---|---|---|
+| p50 latency | 1.12 ms | 1.28 ms |
+| p99 latency | 4.08 ms | 4.61 ms |
+| ack round trip p50 | 1.09 ms | 1.23 ms |
+| bytes per message (both directions, headers included) | 478 | 990 |
+| server CPU per message | 600 µs | 620 µs |
+| delivered / sent | 1000/1000 | 1000/1000 |
+WebSocket is about 13% faster and uses about half the bytes; both lose nothing.
+
+## Scalability (WebSocket, each sender 2 msgs/s for 8 s)
+| Clients | Sent | Delivered | p50 | p99 | Server CPU | Server memory |
+|---|---|---|---|---|---|---|
+| 10 | 80 | 80 | 1.43 ms | 2.02 ms | 0.7% | 24.5 MB |
+| 50 | 400 | 400 | 1.21 ms | 4.38 ms | 3.1% | 25.3 MB |
+| 100 | 800 | 800 | 1.05 ms | 3.44 ms | 5.3% | 26.9 MB |
+| 250 | 2000 | 2000 | 1.01 ms | 3.91 ms | 10.0% | 29.7 MB |
+| 500 | 4000 | 4000 | 1.13 ms | 4.55 ms | 18.6% | 35.1 MB |
+Latency stays flat from 10 to 500 clients; memory grows about 22 KB per extra client; CPU grows linearly (about 450 to 700 µs per message including the DB commit, ack and fan-out).
+
+## Found while measuring
+- The server keeps `ts` as whole milliseconds, so latency must be stamped in the message body, not in `ts`.
+- The load generator itself runs on the same machine, so the server's headroom is larger than the 500-client row suggests; the real limit still has to be found on the laptop with phones.
