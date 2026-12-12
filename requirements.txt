@@ -1,0 +1,2 @@
+# Server uses the Python standard library only. Add dev tools here if needed, e.g. pytest
+pytest
