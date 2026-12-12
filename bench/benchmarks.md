@@ -310,3 +310,19 @@ Latency stays flat from 10 to 500 clients; memory grows about 22 KB per extra cl
 ## Found while measuring
 - The server keeps `ts` as whole milliseconds, so latency must be stamped in the message body, not in `ts`.
 - The load generator itself runs on the same machine, so the server's headroom is larger than the 500-client row suggests; the real limit still has to be found on the laptop with phones.
+
+## Repeat run on a laptop (Arch Linux, loopback, simulated clients)
+Latency (WebSocket, 1 pair, 50 msgs/s): average 1.81 ms, p99 2.33 ms, 948/948 delivered.
+
+| Protocol (20 pairs, median of 3) | p50 | p99 | Bytes/msg | CPU/msg | Delivered |
+|---|---|---|---|---|---|
+| WebSocket | 1.61 ms | 2.50 ms | 482 | 860 µs | 1000/1000 |
+| SSE + POST | 1.74 ms | 2.99 ms | 996 | 1010 µs | 1000/1000 |
+
+| Clients | Delivered | p50 | p99 | Server CPU | Memory |
+|---|---|---|---|---|---|
+| 10 | 80/80 | 2.19 ms | 3.00 ms | 1.2% | 28.8 MB |
+| 50 | 400/400 | 1.52 ms | 2.20 ms | 4.2% | 29.8 MB |
+| 100 | 800/800 | 1.49 ms | 2.45 ms | 7.5% | 30.9 MB |
+| 250 | 2000/2000 | 1.45 ms | 3.40 ms | 14.4% | 34.0 MB |
+| 500 | 4000/4000 | 1.27 ms | 2.66 ms | 23.1% | 39.3 MB |
