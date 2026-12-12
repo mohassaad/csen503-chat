@@ -9,9 +9,9 @@
 // sse: GET /events?token=&lastSeq= (server pushes), POST /api/send with 'Authorization: Bearer' (we send).
 //      The stream is read with fetch() so it also works where EventSource is missing.
 // Both: reconnect with backoff 0.5 s to 5 s, at once on the browser 'online' event or when the tab is shown,
-//       ping every 25 s, and treat 75 s of silence as a dead link (airplane mode) and reconnect.
+//       ping every 4 s, and treat 10 s of silence as a dead link (airplane mode) and reconnect.
 
-const PING_MS = 25000, DEAD_MS = 75000, BACKOFF_MIN = 500, BACKOFF_MAX = 5000;
+const PING_MS = 4000, DEAD_MS = 10000, BACKOFF_MIN = 500, BACKOFF_MAX = 5000;
 
 class Emitter {
   #h = {};
