@@ -37,6 +37,7 @@ Interface notes for the transport (things the contract leaves open):
 
 import asyncio
 import logging
+import os
 import time
 
 from . import chats, messages, users
@@ -44,6 +45,10 @@ from .messages import BadFrame
 from .sessions import Sessions
 
 log = logging.getLogger("chat")
+
+# Demo aid: LOG_MESSAGES=1 python -m server.main prints every stored message as the server sees it
+# (an encrypted chat shows only ciphertext), so the encryption check can be shown in the server log.
+LOG_MESSAGES = os.environ.get("LOG_MESSAGES") == "1"
 
 REPLAY_CHUNK = 500  # rows read per step; between steps the event loop serves other phones
 
@@ -302,6 +307,8 @@ class ChatService:
                 if duplicate:
                     self.metrics.incr("duplicates_dropped")
                     return  # rule 7: not stored again, not pushed again
+                if LOG_MESSAGES:
+                    print(f"[server log] seq={seq} {user} -> {chat} enc={enc} body={body}", flush=True)
                 live = {"t": "msg", "seq": seq, "cid": cid, "chat": chat, "from": user, "body": body, "enc": enc, "ts": ts}
                 self._push_to_users(members, live, skip=origin)
             finally:
