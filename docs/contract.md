@@ -74,11 +74,11 @@ Optional shared passphrase per chat. Key = repeated SHA-512 with the chat id as 
 
 ## 7. Server interface between the teams
 ```
-on_connect(conn, user)               called by the transport when a hello/stream is valid
+on_connect(conn)                     called by the transport when a hello/stream is valid; conn.user and conn.last_seq are set
 on_message(conn, frame)              called for each client frame
 on_disconnect(conn)                  called when the socket closes or times out
 conn.send(frame)                     queue a frame; never blocks the caller
-conn.user, conn.protocol             "ws" or "sse"
+conn.user, conn.last_seq, conn.protocol   "ws", "sse" (or "post" for one POST /api/send)
 ```
 Transport (`server/transport/`) parses bytes and calls these. The chat logic (`server/app/`) implements them and calls `conn.send`.
 
