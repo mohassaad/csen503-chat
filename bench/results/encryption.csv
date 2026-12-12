@@ -1,0 +1,2 @@
+when,count,size,kdf_ms,encrypt_us,decrypt_us,plain_e2e_mean_ms,plain_e2e_p50_ms,plain_e2e_p95_ms,plain_e2e_p99_ms,plain_ack_mean_ms,plain_body_bytes,plain_frame_bytes,encrypted_e2e_mean_ms,encrypted_e2e_p50_ms,encrypted_e2e_p95_ms,encrypted_e2e_p99_ms,encrypted_ack_mean_ms,encrypted_body_bytes,encrypted_frame_bytes
+2026-12-12T21:50:43+00:00,1000,100,2.31,3.47,3.07,0.673,0.595,1.145,2.706,0.62,100.0,220.9,0.706,0.657,1.084,1.559,0.636,189.0,312.9
