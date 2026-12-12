@@ -25,3 +25,8 @@ export function createTransport({ token, getLastSeq }) {
 - A class as the default export also works; see `connection.js`.
 
 The app (`state/chatStore.js`) never touches WebSocket or fetch for frames; it only uses this interface.
+
+A bad or expired token must reach the app as an `err{code:'bad_token'}` frame on `'message'` (the app then
+asks the user to log in again and keeps the outbox). Over SSE a 401 on `/events` is invisible to
+`EventSource`, so the stand-in transport checks the token with a `ping` POST to `/api/send` when the stream
+fails before it ever opened.
