@@ -1,0 +1,3 @@
+node_modules/
+# Build output: the server serves it; run `npm run build` before the demo.
+dist/

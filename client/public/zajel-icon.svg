@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Zajel">
+  <!-- Zajel app icon: a carrier pigeon (zajel) in flight -->
+  <rect width="100" height="100" rx="22" fill="#5A5FEF"/>
+  <!-- far wing -->
+  <path d="M47.5 56C39.5 51.5 37.5 43 41 35C47.5 41 50.5 48.5 47.5 56Z" fill="#F7D354"/>
+  <!-- body, head and beak -->
+  <path d="M22 66C36 72.5 55 71.5 64.5 58.5C66.5 55.5 67.3 52.5 68 50.2L75.5 47.6L68.4 45.2C63 44.6 58 47.6 54 51.6C46 59 34 63 22 66Z" fill="#FFFFFF"/>
+  <!-- near wing, with its shaded inner feathers -->
+  <path d="M48 56.5C46.5 45 49.5 34 56 26.5C58.5 36 60.5 45 62.5 52.5Z" fill="#FFFFFF"/>
+  <path d="M55.2 36.5L62 52.6L51.5 55.6Z" fill="#C8CAF6"/>
+</svg>
