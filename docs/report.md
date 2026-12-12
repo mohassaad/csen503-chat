@@ -73,4 +73,4 @@ Encryption costs 3.5 µs to encrypt and 3.1 µs to decrypt a message, adds 0.033
 **Limits of these results.** They were measured on one machine over loopback, so they show server cost, not Wi-Fi behaviour. Tests with real phones, distance from the access point and battery use are not done yet; the energy goal is covered only by CPU per message and bytes per message.
 
 ## 7. How to run
-`cd client && npm ci && npm run build`, then `python -m server.main`, and open `http://<laptop-ip>:8000` on each phone. Tests: `python -m pytest -q` (65 tests). Benchmarks: `python bench/latency.py --spawn`, `protocol_compare.py`, `scalability.py`. Full decision log and every test: `bench/benchmarks.md`.
+`cd client && npm ci && npm run build`, then `python -m server.main`, and open `http://<laptop-ip>:8000` on each phone. Tests: `python -m pytest -q` (66 tests). Benchmarks: `python bench/latency.py --spawn`, `protocol_compare.py`, `scalability.py`. Full decision log and every test: `bench/benchmarks.md`.
