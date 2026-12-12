@@ -5,7 +5,7 @@
 ## 1. System overview
 A laptop runs one Python server (asyncio, standard library only); phones open a React web app over the same Wi-Fi. The server serves the page, carries messages, stores history in SQLite, and exposes live metrics at `/dashboard`. Every message is one JSON frame, and the same frames are used on every protocol (`docs/contract.md`). The server stores and forwards only ciphertext when a chat has a passphrase.
 
-*Transport layer:* one listening TCP socket, one asyncio task and one queued, non-blocking `Conn` per phone. A dead phone is found by a ping every 25 s and a 75 s silence timeout; closing one socket never affects the others. *Application layer:* hand-written HTTP/1.1 and WebSocket (RFC 6455, including fragments and payloads over 64 KB) on raw sockets.
+*Transport layer:* one listening TCP socket, one asyncio task and one queued, non-blocking `Conn` per phone. A dead phone is found by a ping every 4 s and a 10 s silence timeout, so a phone cut off by airplane mode leaves the connection count in about 10 s; closing one socket never affects the others. *Application layer:* hand-written HTTP/1.1 and WebSocket (RFC 6455, including fragments and payloads over 64 KB) on raw sockets.
 
 ## 2. Application-layer protocols
 
