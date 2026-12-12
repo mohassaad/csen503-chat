@@ -1,6 +1,6 @@
 # Instructions for Omar
 
-Paste this whole file into your AI coding tool (Claude Code or similar) at the start of your session, in the root of the repository.
+Paste this whole file into your AI coding tool at the start of your session, in the root of the repository.
 
 ## Project in one paragraph
 CSEN 503 real-time chat. A laptop runs a Python server (asyncio, standard library only, hand-written HTTP and WebSocket on raw sockets, SQLite). Phones are web clients on the same Wi-Fi. Features: many clients at once, offline sync with no loss and no duplicates, server metrics, graceful closed sockets, group chat, end-to-end encryption, registration and saved history. Goal: fast, efficient, low power. The assignment allows libraries, but we decided to hand-write the protocols because it measured faster.
