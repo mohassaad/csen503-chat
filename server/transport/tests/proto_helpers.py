@@ -3,27 +3,32 @@ import asyncio
 import base64
 import json
 import os
+import re
 
 from server.transport import websocket_proto as ws
 from server.transport.router import Router
 
 
 class FakeAuth:
+    """Same shape as ChatService's account calls: frames in, frames out."""
     def __init__(self):
         self.users, self.tokens = {}, {"tok-sara": "sara", "tok-ali": "ali"}
 
     def register(self, user, password):
+        if not re.fullmatch(r"[A-Za-z0-9_]{3,20}", user) or len(password) < 6:
+            return {"t": "err", "code": "bad_frame", "msg": "username 3-20 letters, digits or _; password at least 6"}
         if user in self.users:
-            raise ValueError("username taken")
+            return {"t": "err", "code": "bad_frame", "msg": "username is already taken"}
         self.users[user] = password
+        return {"ok": True}
 
     def login(self, user, password):
         if self.users.get(user) == password:
             self.tokens[f"tok-{user}"] = user
-            return f"tok-{user}"
-        return None
+            return {"token": f"tok-{user}", "user": user}
+        return {"t": "err", "code": "bad_frame", "msg": "wrong username or password"}
 
-    def user_for(self, token):
+    def user_for_token(self, token):
         return self.tokens.get(token)
 
 
@@ -32,10 +37,10 @@ class FakeHandler:
     def __init__(self):
         self.conns, self.seq, self.events, self.received = {}, 0, [], []
 
-    def on_connect(self, conn):
+    def on_connect(self, conn, user, last_seq):
         self.conns[id(conn)] = conn
-        self.events.append(("connect", conn.user, conn.protocol, conn.last_seq))
-        conn.send({"t": "welcome", "user": conn.user, "chats": []})
+        self.events.append(("connect", user, conn.protocol, last_seq))
+        conn.send({"t": "welcome", "user": user, "chats": []})
 
     def on_message(self, conn, frame):
         self.received.append(frame)
@@ -48,8 +53,8 @@ class FakeHandler:
             conn.send({"t": "ack", "cid": frame["cid"], "seq": self.seq})
 
     def on_disconnect(self, conn):
-        self.conns.pop(id(conn), None)
-        self.events.append(("disconnect", conn.user, conn.protocol))
+        if self.conns.pop(id(conn), None) is not None:
+            self.events.append(("disconnect", conn.user, conn.protocol))
 
 
 class _Running:

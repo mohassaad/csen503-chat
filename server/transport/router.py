@@ -1,17 +1,17 @@
 """Routes HTTP requests and runs the WebSocket and SSE sessions (contract section 2).
 
-Owner: Ahmed. It talks to the rest of the server through two small interfaces, so it can be
-tested alone and Mostafa's tcp_server.py and Assaad's chat code plug in without changes here.
+Owner: Ahmed. It talks to the rest of the server through three small interfaces, so it can be
+tested alone and the other parts plug in without changes here.
 
-handler  (Assaad's chat_service)           auth  (Assaad's users.py + sessions.py)
-  on_connect(conn)        sync or async        register(user, password) -> None, raises ValueError(msg) if refused
-  on_message(conn, frame) sync or async        login(user, password)   -> token or None
-  on_disconnect(conn)     sync or async        user_for(token)         -> user name or None
-conn (what the handler sees): conn.user, conn.protocol ('ws' | 'sse' | 'post'), conn.last_seq,
-  conn.send(frame) queues a frame and never blocks. Mostafa's connection.py may supply its own
-  class through conn_factory(user, protocol, last_seq, send_raw) -> conn.
+handler  (Assaad's ChatService)                      auth  (also ChatService)
+  on_connect(conn, user, last_seq)                     register(user, password) -> {'ok': True} or an err frame
+  on_message(conn, frame)                              login(user, password)    -> {'token','user'} or an err frame
+  on_disconnect(conn)                                  user_for_token(token)    -> user name or None
+  (any may return an awaitable; only POST waits for it)
+conn_factory(writer, protocol, encode, on_disconnect) -> conn   (Mostafa's connection.Conn by default)
+  conn has user, send(frame), touch(frame), close(clean). The router sets conn.user and conn.last_seq.
 
-Use:  router = Router(handler, auth, static_dir="client/dist");  asyncio.start_server(router.handle, ...)
+Use:  router = Router(service, service, static_dir="client/dist");  start_server(router.handle)
 """
 import asyncio
 import inspect
@@ -22,6 +22,8 @@ import re
 
 from . import http_proto as http
 from . import websocket_proto as ws
+from . import metrics
+from .connection import Conn
 
 WS_IDLE_TIMEOUT_S = 75        # contract section 5
 SSE_KEEPALIVE_S = 25
@@ -37,27 +39,27 @@ async def _call(fn, *args):
     return r
 
 
-class SimpleConn:
-    """Default connection object. send() only queues; a writer task drains the queue."""
+class PostConn:
+    """Collects the frames the handler sends for one POST /api/send, so the reply can carry the ack."""
 
-    def __init__(self, user, protocol, last_seq=0, sink=None):
-        self.user, self.protocol, self.last_seq = user, protocol, last_seq
+    protocol = "post"
+
+    def __init__(self, user):
+        self.user, self.last_seq = user, 0
         self.queue = asyncio.Queue()
-        self.closed = False
-        self._sink = sink                    # used by 'post': collects frames instead of a socket
 
     def send(self, frame):
-        if not self.closed:
-            self.queue.put_nowait(frame)
+        self.queue.put_nowait(frame)
 
-    def close(self):
-        if not self.closed:
-            self.closed = True
-            self.queue.put_nowait(None)
+    def touch(self, frame=None):
+        pass
+
+    def close(self, clean=True):
+        self.queue.put_nowait(None)
 
 
-def _conn_factory(user, protocol, last_seq, sink=None):
-    return SimpleConn(user, protocol, last_seq, sink)
+def _ws_encode(frame):
+    return ws.encode_frame(_dumps(frame))
 
 
 class Router:
@@ -65,7 +67,7 @@ class Router:
         self.handler, self.auth = handler, auth
         self.static_dir = os.path.abspath(static_dir) if static_dir else None
         self.extra = extra_routes or {}      # {"/metrics": async fn(request) -> bytes}
-        self.make_conn = conn_factory or _conn_factory
+        self.make_conn = conn_factory or Conn
         self.max_ws_idle = max_ws_idle
         self._writers = set()                # open sockets, so shutdown() can close them all
 
@@ -128,44 +130,40 @@ class Router:
     # -- REST: register / login ---------------------------------------------------------------------
     async def _register(self, req, writer):
         body = req.json()
-        user, pw = str(body.get("user", "")), str(body.get("password", ""))
-        if not USER_RE.match(user) or len(pw) < 6:
-            writer.write(http.json_response({"t": "err", "code": "bad_frame", "msg": "username 3-20 letters, digits or _; password at least 6"}, 400, req.keep_alive))
-        else:
-            try:
-                await _call(self.auth.register, user, pw)
-                writer.write(http.json_response({"ok": True}, 200, req.keep_alive))
-            except ValueError as e:
-                writer.write(http.json_response({"t": "err", "code": "bad_frame", "msg": str(e)}, 409, req.keep_alive))
+        res = await _call(self.auth.register, str(body.get("user", "")), str(body.get("password", "")))
+        status = 200 if res.get("ok") else (409 if "taken" in str(res.get("msg", "")) else 400)
+        writer.write(http.json_response(res, status, req.keep_alive))
         await writer.drain(); return req.keep_alive
 
     async def _login(self, req, writer):
         body = req.json()
-        user = str(body.get("user", ""))
-        token = await _call(self.auth.login, user, str(body.get("password", "")))
-        if token:
-            writer.write(http.json_response({"token": token, "user": user}, 200, req.keep_alive))
+        res = await _call(self.auth.login, body.get("user", ""), body.get("password", ""))
+        if "token" in res:
+            writer.write(http.json_response(res, 200, req.keep_alive))
         else:
-            writer.write(http.json_response({"t": "err", "code": "bad_token", "msg": "wrong username or password"}, 401, req.keep_alive))
+            res = {"t": "err", "code": "bad_token", "msg": res.get("msg", "wrong username or password")}
+            writer.write(http.json_response(res, 401, req.keep_alive))
         await writer.drain(); return req.keep_alive
 
     # -- POST /api/send: one frame in, the ack (or err) frame out ----------------------------------
     async def _post_send(self, req, writer):
         token = req.bearer()
-        user = await _call(self.auth.user_for, token) if token else None
+        user = await _call(self.auth.user_for_token, token) if token else None
         if not user:
             writer.write(http.json_response({"t": "err", "code": "bad_token", "msg": "bad token"}, 401, req.keep_alive))
             await writer.drain(); return req.keep_alive
         frame = req.json()
         if not isinstance(frame, dict) or "t" not in frame:
             raise http.HttpError(400, "frame needs a type")
-        conn = self.make_conn(user, "post", 0)
-        await _call(self.handler.on_message, conn, frame)
+        conn = PostConn(user)
+        if frame.get("t") == "msg":
+            metrics.inc("msgs_in")
+        pending = self.handler.on_message(conn, frame)
         out = {"t": "err", "code": "server", "msg": "no reply"}
         try:
             while True:
                 f = await asyncio.wait_for(conn.queue.get(), POST_ACK_TIMEOUT_S)
-                if f is None or f.get("t") in ("ack", "err"):
+                if f is None or f.get("t") in ("ack", "err", "pong"):
                     out = f or out; break
         except asyncio.TimeoutError:
             pass
@@ -182,13 +180,13 @@ class Router:
             msg = await asyncio.wait_for(ws.read_message(reader, send_raw), HELLO_TIMEOUT_S)
             frame = _parse(msg)
             token = frame.get("token") if frame and frame.get("t") == "hello" else None
-            user = await _call(self.auth.user_for, token) if token else None
+            user = await _call(self.auth.user_for_token, token) if token else None
             if not user:
                 send_raw(ws.encode_frame(_dumps({"t": "err", "code": "bad_token", "msg": "bad token"})))
                 send_raw(ws.close_frame(1008)); await writer.drain(); return
-            conn = self.make_conn(user, "ws", _seq(frame.get("lastSeq")))
-            sender = asyncio.create_task(self._pump(conn, writer, "ws"))
-            await _call(self.handler.on_connect, conn)
+            conn = self.make_conn(writer, "ws", _ws_encode, self._disconnected)
+            conn.user, conn.last_seq = user, _seq(frame.get("lastSeq"))
+            self.handler.on_connect(conn, user, conn.last_seq)      # runs in the background: replay, synced
             while True:
                 try:
                     msg = await asyncio.wait_for(ws.read_message(reader, send_raw), self.max_ws_idle)
@@ -199,9 +197,10 @@ class Router:
                 frame = _parse(msg)
                 if frame is None or "t" not in frame:
                     conn.send({"t": "err", "code": "bad_frame", "msg": "not a frame"}); continue
+                conn.touch(frame)
                 if frame["t"] == "ping":
                     conn.send({"t": "pong"}); continue
-                await _call(self.handler.on_message, conn, frame)
+                self.handler.on_message(conn, frame)        # not awaited: the ack comes when the DB commit is done
         except ws.WsError as e:
             try:
                 send_raw(ws.close_frame(e.code))
@@ -211,47 +210,35 @@ class Router:
             pass
         finally:
             if conn is not None:
-                conn.close()
-                await _call(self.handler.on_disconnect, conn)
-                sender.cancel()
-            try:
-                await writer.drain()
-            except Exception:
-                pass
+                conn.close(clean=False)
+
+    def _disconnected(self, conn):
+        """Called by Conn.close(): tell the chat service, once."""
+        self.handler.on_disconnect(conn)
 
     # -- SSE session ---------------------------------------------------------------------------------
     async def _sse(self, req, reader, writer):
         token = req.query.get("token") or req.bearer()
-        user = await _call(self.auth.user_for, token) if token else None
+        user = await _call(self.auth.user_for_token, token) if token else None
         if not user:
             writer.write(http.json_response({"t": "err", "code": "bad_token", "msg": "bad token"}, 401, False))
             await writer.drain(); return
         writer.write(http.sse_headers()); await writer.drain()
-        conn = self.make_conn(user, "sse", _seq(req.query.get("lastSeq")))
-        sender = asyncio.create_task(self._pump(conn, writer, "sse"))
+        conn = self.make_conn(writer, "sse", http.sse_event, self._disconnected)
+        conn.user, conn.last_seq = user, _seq(req.query.get("lastSeq"))
         watcher = asyncio.create_task(reader.read(1))      # returns b"" when the phone disconnects
         try:
-            await _call(self.handler.on_connect, conn)
-            await asyncio.wait({watcher, sender}, return_when=asyncio.FIRST_COMPLETED)
-        finally:
-            conn.close()
-            await _call(self.handler.on_disconnect, conn)
-            sender.cancel(); watcher.cancel()
-
-    async def _pump(self, conn, writer, kind):
-        """Drain conn.queue to the socket. SSE also sends a keep-alive comment every 25 s."""
-        try:
-            while True:
-                try:
-                    f = await asyncio.wait_for(conn.queue.get(), SSE_KEEPALIVE_S if kind == "sse" else None)
-                except asyncio.TimeoutError:
-                    writer.write(http.SSE_KEEPALIVE); await writer.drain(); continue
-                if f is None:
-                    return
-                writer.write(http.sse_event(f) if kind == "sse" else ws.encode_frame(_dumps(f)))
-                await writer.drain()
+            self.handler.on_connect(conn, user, conn.last_seq)
+            while not watcher.done() and not conn.closed:
+                await asyncio.wait({watcher}, timeout=SSE_KEEPALIVE_S)
+                if not watcher.done() and not conn.closed:
+                    writer.write(http.SSE_KEEPALIVE)       # keeps proxies open and notices dead sockets
+                    conn.touch()
         except (ConnectionError, asyncio.CancelledError):
             pass
+        finally:
+            watcher.cancel()
+            conn.close(clean=False)
 
     # -- static files ---------------------------------------------------------------------------------
     async def _static(self, req, writer):
