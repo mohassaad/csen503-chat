@@ -129,6 +129,7 @@ export class Transport extends Emitter {
       if (f.t === 'welcome') this.#setOpen(true);   // open means the server accepted our token
       if (f.t === 'pong') return;
       this.emit('message', f);
+      if (f.t === 'err' && f.code === 'bad_token') { this.stopped = true; this.#reset(); this.#setOpen(false); }
     };
     ws.onclose = ws.onerror = () => { if (gen === this.gen) this.#dead(); };
   }
@@ -138,6 +139,10 @@ export class Transport extends Emitter {
     try {
       const url = `${this.base}/events?token=${encodeURIComponent(this.getToken())}&lastSeq=${this.getLastSeq()}`;
       const res = await fetch(url, { signal: ctl.signal, headers: { Accept: 'text/event-stream' } });
+      if (res.status === 401) {                     // bad or expired token: tell the app, stop retrying
+        this.emit('message', { t: 'err', code: 'bad_token', msg: 'bad token' });
+        this.stopped = true; return;
+      }
       if (!res.ok || !res.body) throw new Error('sse ' + res.status);
       this.#heartbeat(gen);
       const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = '';
@@ -159,3 +164,9 @@ export class Transport extends Emitter {
     if (gen === this.gen) this.#dead();
   }
 }
+
+// The app's way in (see client/src/net/connection.js): createTransport({ token, getLastSeq, protocol? })
+export function createTransport({ token, getToken, getLastSeq, ...rest } = {}) {
+  return new Transport({ getToken: getToken || (() => token), getLastSeq, ...rest });
+}
+export default Transport;
