@@ -1,9 +1,10 @@
 """asyncio listening socket, one task per connection (A1). Owner: Mostafa."""
 import asyncio
+import os
 
 from server.transport import metrics
 
-HOST, PORT, BACKLOG = "0.0.0.0", 8000, 2048
+HOST, PORT, BACKLOG = "0.0.0.0", int(os.environ.get("PORT", 8000)), 2048
 
 
 class CountingReader:
