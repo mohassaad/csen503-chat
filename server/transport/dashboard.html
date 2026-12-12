@@ -1,1 +1,35 @@
-<!doctype html><title>Metrics</title><!-- Owner: Mostafa. Live dashboard: fetch /metrics every second (A8). Not implemented yet. -->
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zajel server metrics</title>
+<style>
+:root{color-scheme:light dark}
+body{font:16px/1.5 system-ui,sans-serif;max-width:28rem;margin:2rem auto;padding:0 1rem}
+table{width:100%;border-collapse:collapse}
+th,td{padding:.35rem 0;border-bottom:1px solid #8884}
+th{text-align:left;font-weight:400}
+td{text-align:right;font-variant-numeric:tabular-nums}
+</style>
+<h1>Server metrics</h1>
+<p id="state">Connecting</p>
+<table id="t"></table>
+<script>
+const rows = {"WebSocket connections": m => m.active_by_protocol.ws,
+  "SSE connections": m => m.active_by_protocol.sse,
+  "Open TCP sockets": m => m.connections_active,
+  "Messages per second": m => m.msgs_per_s,
+  "Messages in": m => m.msgs_in, "Messages out": m => m.msgs_out,
+  "Bytes in": m => m.bytes_in, "Bytes out": m => m.bytes_out,
+  "Closed cleanly": m => m.sockets_closed_clean,
+  "Closed with error": m => m.sockets_closed_error,
+  "Duplicates dropped": m => m.duplicates_dropped,
+  "Uptime (seconds)": m => m.uptime_s};
+async function tick() {
+  try {
+    const m = await (await fetch("/metrics")).json();
+    t.innerHTML = Object.entries(rows).map(([k, f]) => `<tr><th>${k}<td>${f(m).toLocaleString()}`).join("");
+    state.textContent = "Updates every second";
+  } catch { state.textContent = "Server unreachable. Check that it is running."; }
+  setTimeout(tick, 1000);
+}
+tick();
+</script>
