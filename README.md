@@ -22,7 +22,7 @@ Windows may ask to allow Python through the firewall for private networks: allow
 
 ## Tests and benchmarks
 
-    python -m pytest -q                        # 65 tests, about 15 s: protocols, chat logic, end to end over real sockets
+    python -m pytest -q                        # 66 tests, about 15 s: protocols, chat logic, end to end over real sockets
     python bench/latency.py --spawn            # latency
     python bench/protocol_compare.py --spawn   # WebSocket vs SSE + POST
     python bench/scalability.py --spawn        # 10 to 500 clients

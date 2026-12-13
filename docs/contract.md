@@ -34,7 +34,7 @@ All frames have `"t"` (type). Unknown types are ignored. Every client-to-server 
 | `msg` | `cid`, `chat`, `body`, `enc`, `ts` | `cid` = unique id made on the phone (for example `userId-counter-random`). `enc:true` means `body` is `base64(nonce).base64(ciphertext+tag)` |
 | `group.create` | `cid`, `name`, `members` | the creator is added automatically (B8) |
 | `group.add` | `cid`, `chat`, `members` | any member may add (B8) |
-| `ping` | | sent every 25 s by the client (A6) |
+| `ping` | | sent every 4 s by the client (A6) |
 
 ### Server to client
 | Frame | Fields | Notes |
@@ -67,7 +67,7 @@ All frames have `"t"` (type). Unknown types are ignored. Every client-to-server 
 Delivery (B4): the phone keeps an **outbox** (in browser storage, C5). It resends every unacked message every 3 s and on reconnect, with the **same `cid`**, until it receives the `ack`. This is at-least-once; rule 7 removes the duplicates.
 
 ## 5. Connection health (A6)
-Client sends `ping` every 25 s. The server closes any connection with no frame for 75 s and cleans up that connection only; other clients are not affected. The client reconnects with backoff 0.5 s to 5 s and also on the browser `online` event.
+Client sends `ping` every 4 s. The server closes any WebSocket connection with no frame for 10 s and cleans up that connection only; other clients are not affected. The client reconnects with backoff 0.5 s to 5 s and also on the browser `online` event.
 
 ## 6. Encryption (C2 to C5, C7)
 Optional shared passphrase per chat. Key = repeated SHA-512 with the chat id as salt (as in `client/crypto.js`), TweetNaCl `secretbox`. The server only stores `body` as given. A phone without the passphrase shows "encrypted" and keeps the text (C7).
@@ -86,4 +86,4 @@ Transport (`server/transport/`) parses bytes and calls these. The chat logic (`s
 `GET /metrics` returns JSON: `uptime_s`, `connections_total`, `connections_active`, `active_by_protocol {ws,sse}`, `msgs_in`, `msgs_out`, `msgs_per_s`, `bytes_in`, `bytes_out`, `sockets_closed_clean`, `sockets_closed_error`, `acks_sent`, `duplicates_dropped`.
 
 ## 9. Fixed numbers
-Ping 25 s, timeout 75 s, outbox retry 3 s, SQLite WAL with batched commit (about every 100 messages or 20 ms), WebSocket frames must support payloads over 65,535 bytes and fragmented messages.
+Ping 4 s, timeout 10 s, outbox retry 3 s, SQLite WAL with batched commit (about every 100 messages or 20 ms), WebSocket frames must support payloads over 65,535 bytes and fragmented messages.

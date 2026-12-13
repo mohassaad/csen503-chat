@@ -5,7 +5,7 @@
 ## 1. System overview
 A laptop runs one Python server (asyncio, standard library only); phones open a React web app over the same Wi-Fi. The server serves the page, carries messages, stores history in SQLite, and exposes live metrics at `/dashboard`. Every message is one JSON frame, and the same frames are used on every protocol (`docs/contract.md`). The server stores and forwards only ciphertext when a chat has a passphrase.
 
-*Transport layer:* one listening TCP socket, one asyncio task and one queued, non-blocking `Conn` per phone. A dead phone is found by a ping every 25 s and a 75 s silence timeout; closing one socket never affects the others. *Application layer:* hand-written HTTP/1.1 and WebSocket (RFC 6455, including fragments and payloads over 64 KB) on raw sockets.
+*Transport layer:* one listening TCP socket, one asyncio task and one queued, non-blocking `Conn` per phone. A dead phone is found by a ping every 4 s and a 10 s silence timeout, so a phone cut off by airplane mode leaves the connection count in about 10 s; closing one socket never affects the others. *Application layer:* hand-written HTTP/1.1 and WebSocket (RFC 6455, including fragments and payloads over 64 KB) on raw sockets.
 
 ## 2. Application-layer protocols
 
@@ -73,4 +73,4 @@ Encryption costs 3.5 µs to encrypt and 3.1 µs to decrypt a message, adds 0.033
 **Limits of these results.** They were measured on one machine over loopback, so they show server cost, not Wi-Fi behaviour. Tests with real phones, distance from the access point and battery use are not done yet; the energy goal is covered only by CPU per message and bytes per message.
 
 ## 7. How to run
-`cd client && npm ci && npm run build`, then `python -m server.main`, and open `http://<laptop-ip>:8000` on each phone. Tests: `python -m pytest -q` (65 tests). Benchmarks: `python bench/latency.py --spawn`, `protocol_compare.py`, `scalability.py`. Full decision log and every test: `bench/benchmarks.md`.
+`cd client && npm ci && npm run build`, then `python -m server.main`, and open `http://<laptop-ip>:8000` on each phone. Tests: `python -m pytest -q` (66 tests). Benchmarks: `python bench/latency.py --spawn`, `protocol_compare.py`, `scalability.py`. Full decision log and every test: `bench/benchmarks.md`.

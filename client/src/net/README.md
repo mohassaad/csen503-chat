@@ -21,7 +21,7 @@ export function createTransport({ token, getLastSeq }) {
 - On every connect read `getLastSeq()` fresh. WS: send `hello{token,lastSeq}` as the first frame, then emit
   `'open'`. SSE: open `/events?token=T&lastSeq=N`, emit `'open'`; `send()` POSTs to `/api/send` with
   `Authorization: Bearer T` and emits the reply frame (`ack` or `err`) as a `'message'`.
-- Ping every 25 s (A6).
+- Ping every 4 s (A6); 10 s of silence means the link is dead.
 - A class as the default export also works; see `connection.js`.
 
 The app (`state/chatStore.js`) never touches WebSocket or fetch for frames; it only uses this interface.

@@ -25,7 +25,7 @@ from . import websocket_proto as ws
 from . import metrics
 from .connection import Conn
 
-WS_IDLE_TIMEOUT_S = 75        # contract section 5
+WS_IDLE_TIMEOUT_S = 10        # contract section 5: the client pings every 4 s, so 10 s of silence is a cut-off phone
 SSE_KEEPALIVE_S = 25
 HELLO_TIMEOUT_S = 10
 POST_ACK_TIMEOUT_S = 10
@@ -191,7 +191,7 @@ class Router:
                 try:
                     msg = await asyncio.wait_for(ws.read_message(reader, send_raw), self.max_ws_idle)
                 except asyncio.TimeoutError:
-                    break                                   # 75 s of silence: dead phone (A6)
+                    break                                   # 10 s of silence: dead phone (A6)
                 if msg is None:
                     break
                 frame = _parse(msg)
